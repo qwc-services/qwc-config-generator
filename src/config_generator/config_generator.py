@@ -241,11 +241,6 @@ class ConfigGenerator:
             self.logger.error(msg)
             raise Exception(msg) from e
 
-        # lookup for additional service configs by name
-        self.service_configs = {}
-        for service_config in self.config.get('services', []):
-            self.service_configs[service_config['name']] = service_config
-
         # Read viewer config.json
         viewer_config = self.read_viewer_config()
 
@@ -285,6 +280,26 @@ class ConfigGenerator:
         self.schema_urls = {}
         for schema in schema_versions.get('schemas', []):
             self.schema_urls[schema.get('service')] = schema.get('schema_url', '')
+
+        # lookup schema validators
+        addr_info = socket.getaddrinfo("qwc-service", 9090, proto=socket.IPPROTO_TCP)
+        self.logger.info("Looking for qwc-services")
+        validator_ips = {info[4][0] for info in addr_info}
+        self.config_validators = {}
+        for ip in validator_ips:
+            try:
+                fqdn = socket.gethostbyaddr(ip)[0]
+                container_name = fqdn.split(".")[0]
+                base_addr = f"http://{container_name}:9090"
+            except Exception:
+                base_addr = f"http://{ip}:9090"
+            try:
+                info = requests.get(f"{base_addr}/service_info").json()
+                self.config_validators[info['name']] = f"{base_addr}/validate_config"
+                self.schema_urls[info['name']] = f"{base_addr}/schema.json"
+            except Exception as e:
+                self.logger.debug(f"Failed to query config validator at {base_addr}")
+                self.logger.debug(str(e))
 
         # get path to downloaded JSON schema files
         self.json_schemas_path = os.environ.get('JSON_SCHEMAS_PATH', '/tmp/')
@@ -590,7 +605,33 @@ class ConfigGenerator:
             self.logger.debug("Skipping schema validation")
             return True
 
-        # load local JSON schema file
+        self.logger.debug(f"Validating config for {service} service")
+        # Try to invoke service config validator
+        if self.config_validators.get(service):
+            self.logger.debug(f"Using config validator for {service} service at {self.config_validators[service]}")
+            try:
+                response = requests.post(self.config_validators[service], json=config)
+                try:
+                    response_json = response.json()
+                except requests.exceptions.JSONDecodeError as e:
+                    raise RuntimeError(f"Unexpected response:\n{response.content}") from e
+                if not response_json['valid']:
+                    for error in response_json['errors']:
+                        self.logger.error(error['message'])
+                        self.logger.warning(f"Location: {error['location']}")
+                        self.logger.warning(f"Value: {error['value']}")
+                        self.logger.warning(f"Context: {error['context']}")
+                    return False
+                else:
+                    return True
+            except Exception as e:
+                self.logger.warning(
+                    f"Failed to validate {service} config via {self.config_validators[service]}, "
+                    + f"falling back to bundled schemas:\n{e}"
+                )
+                return False
+
+        # Validate via local config schema file
         schema = None
         try:
             # parse schema URL
