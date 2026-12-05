@@ -40,125 +40,153 @@
       "title": "Config options for Config generator",
       "type": "object",
       "properties": {
-        "tenant": {
-          "description": "Tenant name. Example: default",
-          "type": "string"
+        "autogen_keyvaltable_datasets": {
+          "description": "Whether to automatically generate data service datasets used for key-value relationships without requiring corresponding data resources to be created. Warning: this will expose the key and value fields of the key-value table as world readable.",
+          "default": false,
+          "type": "boolean"
+        },
+        "autogen_sensor_things_tool_configs": {
+          "description": "Whether to generate theme specific configs for the SensorThingsTool plugin from any SensorThings layers in the QGIS projects.",
+          "default": false,
+          "type": "boolean"
         },
         "config_db_url": {
-          "description": "Connection URL for configuration database. Example: `postgresql:///?service=qwc_configdb`",
+          "description": "Connection URL for configuration database.",
+          "default": "postgresql:///?service=qwc_configdb",
           "type": "string",
           "format": "uri"
         },
-        "qwc_config_schema": {
-          "description": "The name of the DB schema which stores the qwc config. Default: `qwc_config`",
+        "config_path": {
+          "description": "Target path for generated service configs and permissions. Overrideable via Env-Var `OUTPUT_CONFIG_PATH`.",
+          "env": "OUTPUT_CONFIG_PATH",
+          "default": "/tmp",
+          "type": "string"
+        },
+        "default_map_role": {
+          "description": "Default role to permit maps for, if no other permissions exist.",
+          "default": null,
           "type": "string"
         },
         "default_qgis_server_url": {
-          "description": "Default QGIS Server URL for OGC requests. Example: `http://qwc-qgis-server/ows/`",
-          "type": "string",
-          "format": "uri"
-        },
-        "qgis_server_url_tenant_suffix": {
-          "description": "Suffix to default_qgis_server_url to tenant data. I.e. projects will be loaded from `<qgis_projects_base_dir>/<qgis_server_url_tenant_suffix>`.",
-          "type": "string"
-        },
-        "qgis_project_extension": {
-          "description": "The QGIS project file extension to look for. Default: `.qgs`",
-          "type": "string"
-        },
-        "qgis_projects_base_dir": {
-          "description": "Base path for QGIS projects. Example: `/data`",
-          "type": "string"
-        },
-        "qgis_print_layouts_dir": {
-          "description": "Directory containing print layouts. Default: `/layouts`",
-          "type": "string"
-        },
-        "qgis_print_layouts_tenant_subdir": {
-          "description": "Subdirectory path relative to `qgis_print_layouts_dir`. If specified, only layouts within this subdir will be processed. Useful to specify separate print layouts per tenant. Default: ``",
+          "description": "Default QGIS Server URL for OGC requests.",
+          "default": "http://qwc-qgis-server/ows/",
           "type": "string"
         },
         "document_templates_dir": {
-          "description": "Directory containing the jasper report templates (*.jrxml). Default: `/reports`",
+          "description": "Directory containing the jasper report templates (*.jrxml).",
+          "default": "/reports/",
+          "type": "string"
+        },
+        "generate_nested_nrel_forms": {
+          "description": "Whether to generate nested nrelation forms instead of a tabular view.",
+          "default": false,
+          "type": "boolean"
+        },
+        "generate_thumbnail_timeout": {
+          "description": "Timeout for GetMap request when generating thumbnail, in seconds.",
+          "default": 10,
+          "type": "number"
+        },
+        "group_scanned_projects_by_dir": {
+          "description": "Option to group scanned projects by directory in themes configuration.",
+          "default": false,
+          "type": "boolean"
+        },
+        "ignore_errors": {
+          "description": "Ignore errors during generation to allow creating configuration files despite some errors.",
+          "default": false,
+          "type": "boolean"
+        },
+        "inherit_info_permissions": {
+          "description": "Whether info service/layer/attribute permissions should be inherited from the corresponding map/layer/attribute. Only useful if `permissions_default_allow=false`.",
+          "default": false,
+          "type": "boolean"
+        },
+        "permissions_default_allow": {
+          "description": "Set whether resources are permitted or restricted by default.",
+          "default": true,
+          "type": "boolean"
+        },
+        "project_settings_read_timeout": {
+          "description": "Timeout for GetProjectSettings, GetCapabilities and DescribeFeatureType requests, in seconds.",
+          "default": 60,
+          "type": "number"
+        },
+        "qgis_server_url_tenant_suffix": {
+          "description": "Suffix to default_qgis_server_url to tenant data. I.e. projects will be loaded from `<qgis_projects_base_dir>/<qgis_server_url_tenant_suffix>`.",
+          "default": "",
+          "type": "string"
+        },
+        "qgis_project_extension": {
+          "description": "The QGIS project file extension to look for.",
+          "default": ".qgs",
+          "type": "string"
+        },
+        "qgis_projects_base_dir": {
+          "description": "Base path for QGIS projects.",
+          "default": "/data/",
           "type": "string"
         },
         "qgis_projects_scan_base_dir": {
           "description": "Path for QGIS projects, which should be automatically detected. Must be a subdir `qgis_projects_base_dir`. Example: `/data/scan`",
           "type": "string"
         },
-        "group_scanned_projects_by_dir": {
-          "description": "Option to group scanned projects by directory in themes configuration. Default: `false`",
-          "type": "boolean"
+        "qgis_print_layouts_dir": {
+          "description": "Directory containing print layouts.",
+          "default": "/layouts/",
+          "type": "string"
+        },
+        "qgis_print_layouts_tenant_subdir": {
+          "description": "Subdirectory path relative to `qgis_print_layouts_dir`. If specified, only layouts within this subdir will be processed. Useful to specify separate print layouts per tenant.",
+          "default": null,
+          "type": "string"
+        },
+        "qwc_config_schema": {
+          "description": "The name of the DB schema which stores the qwc config.",
+          "default": "qwc_config",
+          "type": "string"
         },
         "save_scanned_projects_in_config": {
-          "description": "Option to save scanned projects and groups in themes configuration. Requires write access to `$INPUT_CONFIG_PATH` for config generator service. Default: `false`",
+          "description": "Option to save scanned projects and groups in themes configuration. Requires write access to `$INPUT_CONFIG_PATH` for config generator service.",
+          "default": false,
           "type": "boolean"
-        },
-        "permissions_default_allow": {
-          "description": "Set whether resources are permitted or restricted by default. Example: `true`",
-          "type": "boolean"
-        },
-        "inherit_info_permissions": {
-          "description": "Whether info service/layer/attribute permissions should be inherited from the corresponding map/layer/attribute. Only useful if `permissions_default_allow=false`. Default: `false`",
-          "type": "boolean"
-        },
-        "default_map_role": {
-          "description": "Default role to permit maps for, if no other permissions exist. Default: `null`",
-          "type": "string"
-        },
-        "validate_schema": {
-          "description": "Validate configuration against schema. Example: `true`",
-          "type": "boolean"
-        },
-        "config_path": {
-          "description": "Target path for generated service configs and permissions, if not set by `$OUTPUT_CONFIG_PATH`. Default: `/tmp`",
-          "type": "string"
         },
         "skip_print_layer_groups": {
-          "description": "Skip group layers containing print layers. Default: `false`",
-          "type": "boolean"
-        },
-        "project_settings_read_timeout": {
-          "description": "Timeout for GetProjectSettings, GetCapabilities and DescribeFeatureType requests, in seconds. Default: `60`",
-          "type": "number"
-        },
-        "autogen_keyvaltable_datasets": {
-          "description": "Whether to automatically generate data service datasets used for key-value relationships without requiring corresponding data resources to be created. Warning: this will expose the key and value fields of the key-value table as world readable. Default: `false`",
-          "type": "boolean"
-        },
-        "generate_nested_nrel_forms": {
-          "description": "Whether to generate nested nrelation forms instead of a tabular view. Default: `false`",
-          "type": "boolean"
-        },
-        "autogen_sensor_things_tool_configs": {
-          "description": "Whether to generate theme specific configs for the SensorThingsTool plugin from any SensorThings layers in the QGIS projects. Default: `false`",
-          "type": "boolean"
-        },
-        "use_default_map_thumbnail": {
-          "description": "Whether to use the default mapthumb (`mapthumbs/default.jpg`) instead of generating the thumbnail via GetMap if no custom thumbnail is provided. Default: `false`"
-        },
-        "generate_thumbnail_timeout": {
-          "description": "Timeout for GetMap request when generating thumbnail, in seconds. Default: `10`",
-          "type": "number"
-        },
-        "ignore_errors": {
-          "description": "Ignore errors during generation to allow creating configuration files despite some errors. Default: `false`",
+          "description": "Skip group layers containing print layers.",
+          "default": false,
           "type": "boolean"
         },
         "strip_scan_prefix_from_theme_names": {
-          "description": "Whether to strip the scan dir prefix from the generated theme names. Avoids the 'scan/<name>' prefix in the theme ids which appear in the t parameter in the viewer URL. Default: `false`",
+          "description": "Whether to strip the scan dir prefix from the generated theme names. Avoids the 'scan/<name>' prefix in the theme ids which appear in the t parameter in the viewer URL.",
+          "default": false,
+          "type": "boolean"
+        },
+        "tenant": {
+          "description": "Tenant name.",
+          "default": "default",
+          "type": "string"
+        },
+        "validate_schema": {
+          "description": "Validate configuration against schema.",
+          "default": true,
+          "type": "boolean"
+        },
+        "use_default_map_thumbnail": {
+          "description": "Whether to use the default mapthumb (`mapthumbs/default.jpg`) instead of generating the thumbnail via GetMap if no custom thumbnail is provided.",
+          "default": false,
           "type": "boolean"
         },
         "wfs_service_permissions_default_allow": {
-          "description": "Set whether WFS services are allowed or restricted by default. Example: `false`",
+          "description": "Set whether WFS services are allowed or restricted by default.",
+          "default": false,
           "type": "boolean"
         }
       },
       "required": [
-        "tenant",
-        "default_qgis_server_url",
         "config_db_url",
-        "qgis_projects_base_dir"
+        "default_qgis_server_url",
+        "qgis_projects_base_dir",
+        "tenant"
       ],
       "additionalProperties": false
     },
@@ -207,7 +235,7 @@
         "name": {
           "description": "Service name",
           "type": "string",
-          "const": "mapViewer"
+          "const": "map-viewer"
         },
         "generator_config": {
           "description": "Additional config for generating MapViewer resources",

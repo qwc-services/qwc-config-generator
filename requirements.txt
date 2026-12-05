@@ -203,12 +203,13 @@ jsonpath-ng==1.17.0 \
     --hash=sha256:5a44c1d0a02d3f83228256a4a87fcab017f843bf3e0c091a5bb0054fa89431db \
     --hash=sha256:779a24f77c1dce34ed24027afc24f27438e34b931ef40f85b768ea071ced24e9
     # via qwc-config-generator
-jsonschema==4.25.1 \
-    --hash=sha256:3fba0169e345c7175110351d456342c364814cfcf3b964ba4587f22915230a63 \
-    --hash=sha256:e4a9655ce0da0c0b67a085847e00a3a51449e1157f4f75e9fb5aa545e122eb85
+jsonschema==4.26.0 \
+    --hash=sha256:0c26707e2efad8aa1bfc5b7ce170f3fccc2e4918ff85989ba9ffa9facb2be326 \
+    --hash=sha256:d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce
     # via
     #   flask-restx
     #   qwc-config-generator
+    #   qwc-services-core
 jsonschema-specifications==2025.9.1 \
     --hash=sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe \
     --hash=sha256:b540987f239e745613c7a9176f3edb72b832a4ac465cf02712288397832b5e8d
@@ -346,9 +347,9 @@ psycopg==3.3.9 \
 psycopg-c==3.3.9 ; implementation_name != 'pypy' \
     --hash=sha256:591fcbcb40e089235a7f096b9e887e71ccae78fd337aba198d918e33707c5e01
     # via psycopg
-qwc-services-core==1.7.1 \
-    --hash=sha256:a356220f7c1eaca80a64cfa837a3cdd41d99d6ee1fe3e3a69511b182687db7f0 \
-    --hash=sha256:c01b0d25770e6f34006a56b70784eaeef4d724f2d77252b2ac4b213c6f97a364
+qwc-services-core==1.8.1 \
+    --hash=sha256:159afbc568380146cec7e69494687be291f045cb0adea77a52cb21f0aaad9950 \
+    --hash=sha256:bf7f3fa077c5a090b430eca4e23323ca37b0e134dab0fade5436421616353cc0
     # via qwc-config-generator
 referencing==0.37.0 \
     --hash=sha256:381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231 \

@@ -14,7 +14,7 @@ class ThemeReader:
     """
 
     def __init__(
-        self, config, logger, check_cancelled, config_models, themes_config, assets_dir, viewer_languages,
+        self, generator_config, logger, check_cancelled, config_models, themes_config, assets_dir, viewer_languages,
         use_cached_project_metadata, cache_dir
     ):
         """Constructor
@@ -29,7 +29,7 @@ class ThemeReader:
         :param bool use_cached_project_metadata: Whether to use cached project metadata if available
         :param str cache_dir: Project metadata cache directory
         """
-        self.config = config
+        self.generator_config = generator_config
         self.logger = logger
         self.check_cancelled = check_cancelled
         self.themes_config = themes_config
@@ -40,12 +40,10 @@ class ThemeReader:
         self.theme_metadata = {}
 
 
-        self.capabilities_reader = CapabilitiesReader(config, logger, use_cached_project_metadata, cache_dir)
-        self.qgs_reader = QGSReader(config, logger, assets_dir, use_cached_project_metadata)
+        self.capabilities_reader = CapabilitiesReader(generator_config, logger, use_cached_project_metadata, cache_dir)
+        self.qgs_reader = QGSReader(generator_config, logger, assets_dir, use_cached_project_metadata)
 
-        self.default_qgis_server_url = config.get(
-            'default_qgis_server_url', 'http://localhost:8001/ows/'
-        ).rstrip('/') + '/'
+        self.default_qgis_server_url = generator_config.get('default_qgis_server_url').rstrip('/') + '/'
         self.ows_prefix = urlparse(self.default_qgis_server_url).path.rstrip('/') + '/'
         self.global_print_layouts = self.__search_global_print_layouts()
 
@@ -54,10 +52,8 @@ class ThemeReader:
 
     def __search_global_print_layouts(self):
         """ Search for global print layouts in qgis_print_layouts_dir. """
-        qgis_print_layouts_dir = self.config.get(
-            'qgis_print_layouts_dir', '/layouts')
-        qgis_print_layouts_tenant_subdir = self.config.get(
-            'qgis_print_layouts_tenant_subdir', None)
+        qgis_print_layouts_dir = self.generator_config.get('qgis_print_layouts_dir')
+        qgis_print_layouts_tenant_subdir = self.generator_config.get('qgis_print_layouts_tenant_subdir')
         subdirpath = None
         if qgis_print_layouts_tenant_subdir:
             subdirpath = os.path.join(

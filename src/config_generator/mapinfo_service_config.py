@@ -22,9 +22,7 @@ class MapInfoServiceConfig(ServiceConfig):
         self.config_models = config_models
         self.permissions_query = PermissionsQuery(config_models, logger)
         self.permitted_resources = self.permissions_query.permitted_resources
-        self.permissions_default_allow = generator_config.get(
-            'permissions_default_allow', True
-        )
+        self.permissions_default_allow = generator_config.get('permissions_default_allow')
 
 
     def config(self):

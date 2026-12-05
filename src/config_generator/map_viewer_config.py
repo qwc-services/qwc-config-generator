@@ -108,30 +108,28 @@ class MapViewerConfig(ServiceConfig):
         self.permitted_resources = self.permissions_query.permitted_resources
 
         # get qwc2 directory from mapviewer config
-        self.qwc_base_dir = service_config.get('config').get('qwc2_path', '/qwc2/')
+        self.qwc_base_dir = service_config.get('config', {}).get('qwc2_path', '/qwc2/')
 
         # get default QGIS server URL from ConfigGenerator config
-        self.default_qgis_server_url = generator_config.get(
-            'default_qgis_server_url', 'http://localhost:8001/ows/'
-        ).rstrip('/') + '/'
-        self.qgis_server_url_tenant_suffix = generator_config.get('qgis_server_url_tenant_suffix', '').strip('/')
+        self.default_qgis_server_url = generator_config.get('default_qgis_server_url').rstrip('/') + '/'
+        self.qgis_server_url_tenant_suffix = generator_config.get('qgis_server_url_tenant_suffix').strip('/')
 
         # Use default map thumbnail instead of generating via GetMap
-        self.use_default_map_thumbnail = generator_config.get('use_default_map_thumbnail', False)
+        self.use_default_map_thumbnail = generator_config.get('use_default_map_thumbnail')
 
         # Timeout for generating thumbnail via GetMap request
-        self.generate_thumbnail_timeout = generator_config.get("generate_thumbnail_timeout", 10)
+        self.generate_thumbnail_timeout = generator_config.get("generate_thumbnail_timeout")
 
-        self.project_settings_read_timeout = generator_config.get("project_settings_read_timeout", 60)
+        self.project_settings_read_timeout = generator_config.get("project_settings_read_timeout")
 
         # automatically generate configurations for SensorThingsTool plugin from QGIS project metadata
-        self.autogen_sensor_things_tool_configs = generator_config.get('autogen_sensor_things_tool_configs', False)
+        self.autogen_sensor_things_tool_configs = generator_config.get('autogen_sensor_things_tool_configs')
 
         qgis_projects_base_dir = generator_config.get('qgis_projects_base_dir').rstrip('/') + '/'
         qgis_projects_scan_base_dir = generator_config.get('qgis_projects_scan_base_dir')
         if qgis_projects_scan_base_dir:
             self.scan_prefix = os.path.relpath(qgis_projects_scan_base_dir, qgis_projects_base_dir) + "/"
-            self.strip_scan_prefix = generator_config.get('strip_scan_prefix_from_theme_names', False)
+            self.strip_scan_prefix = generator_config.get('strip_scan_prefix_from_theme_names')
         else:
             self.strip_scan_prefix = False
 
@@ -602,7 +600,7 @@ class MapViewerConfig(ServiceConfig):
         # Enable mapTips if any layer defines some
         if not haveMapTips[0]:
             item['mapTips'] = None
-        elif item.get("mapTips", 'undef') is 'undef' and themes_config.get("defaultMapTips", False) and haveMapTips[0]:
+        elif item.get("mapTips", 'undef') == 'undef' and themes_config.get("defaultMapTips", False) and haveMapTips[0]:
             item['mapTips'] = True
 
         # Collect crs of background layers

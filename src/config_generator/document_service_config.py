@@ -21,8 +21,8 @@ class DocumentServiceConfig(ServiceConfig):
         """
         super().__init__('document', schema_url, service_config, logger)
 
-        self.report_dir = generator_config.get("document_templates_dir", "/reports")
-        self.permissions_default_allow = generator_config.get('permissions_default_allow', True)
+        self.report_dir = generator_config.get("document_templates_dir")
+        self.permissions_default_allow = generator_config.get('permissions_default_allow')
 
         self.config_models = config_models
         self.permissions_query = PermissionsQuery(config_models, logger)
@@ -56,7 +56,7 @@ class DocumentServiceConfig(ServiceConfig):
         for entry in resources['document_templates']:
             try:  # noqa: SIM105
                 scanned_document_templates.remove(entry["template"])
-            except Exception:  # noqa: PERF203
+            except Exception:
                 pass
 
         for template in scanned_document_templates:

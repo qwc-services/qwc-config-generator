@@ -26,20 +26,18 @@ class OGCServiceConfig(ServiceConfig):
         super().__init__('ogc', schema_url, service_config, logger)
 
         # get default QGIS server URL from ConfigGenerator config
-        self.default_qgis_server_url = generator_config.get(
-            'default_qgis_server_url', 'http://localhost:8001/ows/'
-        ).rstrip('/') + '/'
-        self.qgis_server_url_tenant_suffix = generator_config.get('qgis_server_url_tenant_suffix', '').strip('/')
+        self.default_qgis_server_url = generator_config.get('default_qgis_server_url').rstrip('/') + '/'
+        self.qgis_server_url_tenant_suffix = generator_config.get('qgis_server_url_tenant_suffix').strip('/')
 
         self.themes_reader = themes_reader
         self.force_readonly_datasets = force_readonly_datasets
 
         self.config_models = config_models
         self.permissions_query = PermissionsQuery(config_models, logger)
-        self.permissions_default_allow = generator_config.get('permissions_default_allow', True)
-        self.inherit_info_permissions = generator_config.get('inherit_info_permissions', False)
-        self.default_map_role = generator_config.get('default_map_role', None)
-        self.wfs_service_permissions_default_allow = generator_config.get('wfs_service_permissions_default_allow', False)
+        self.permissions_default_allow = generator_config.get('permissions_default_allow')
+        self.inherit_info_permissions = generator_config.get('inherit_info_permissions')
+        self.default_map_role = generator_config.get('default_map_role')
+        self.wfs_service_permissions_default_allow = generator_config.get('wfs_service_permissions_default_allow')
 
     def config(self):
         """Return service config."""

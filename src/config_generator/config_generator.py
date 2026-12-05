@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import socket
 import tempfile
 from concurrent.futures import CancelledError
 from datetime import UTC, datetime
@@ -137,7 +138,7 @@ class ConfigGenerator:
         self.cancelled_event = cancelled_event
 
         config_file_dir = os.path.dirname(config_file)
-        self.logger.info(f"Reading tenantConfig '{config_file_dir}'")
+        self.logger.info(f"Reading {config_file}")
         try:
             with open(config_file, encoding='utf-8') as f:
                 # parse config JSON with original order of keys
@@ -151,18 +152,19 @@ class ConfigGenerator:
         self.logger.info(f"Configuring tenant '{self.tenant}'")
 
         # Handle themesConfig in tenantConfig.json
-        themes_config = config.get("themesConfig", None)
-        if isinstance(themes_config, str):
+        themes_config_path = None
+        if isinstance(config.get("themesConfig"), str):
             try:
-                if not os.path.isabs(themes_config):
-                    themes_config = os.path.join(config_file_dir, themes_config)
-                with open(themes_config, encoding='utf-8') as f:
+                themes_config_path = config["themesConfig"]
+                if not os.path.isabs(themes_config_path):
+                    themes_config_path = os.path.join(config_file_dir, themes_config_path)
+                with open(themes_config_path, encoding='utf-8') as f:
                     config["themesConfig"] = json.load(f)
             except Exception as e:
-                msg = f"Failed to read themes configuration {themes_config}:\n{e!s}"
+                msg = f"Failed to read themes configuration {themes_config_path}:\n{e!s}"
                 self.logger.critical(msg)
                 raise Exception(msg) from e
-        elif not isinstance(themes_config, dict):
+        elif not isinstance(config.get("themesConfig"), dict):
             msg = "Missing or invalid themes configuration in tenantConfig.json"
             self.logger.critical(msg)
             raise Exception(msg)
@@ -178,12 +180,12 @@ class ConfigGenerator:
                     config_template = json.loads(config_template_data)
 
                     # Handle themesConfig if it has also been templated
-                    themes_config_template = config_template.get("themesConfig", None)
-                    if isinstance(themes_config_template, str):
+                    if isinstance(config_template.get("themesConfig"), str):
                         try:
-                            if not os.path.isabs(themes_config_template):
+                            themes_config_template_path = config_template.get("themesConfig")
+                            if not os.path.isabs(themes_config_template_path):
                                 config_template_dir = os.path.dirname(config_template_path)
-                                themes_config_template_path = os.path.join(config_template_dir, themes_config_template)
+                                themes_config_template_path = os.path.join(config_template_dir, themes_config_template_path)
                             with open(themes_config_template_path, encoding='utf-8') as f:
                                 config_template["themesConfig"] = json.load(f)
                         except Exception as e:
@@ -197,50 +199,38 @@ class ConfigGenerator:
                     config = deepmerge.always_merger.merge(config_template, config)
                     config["services"] = list(deepmerge.always_merger.merge(config_template_services, config_services).values())
 
-                    # Get themesConfig from config because it could have been merged with a template
-                    themes_config = config.get("themesConfig")
             except Exception as e:
                 msg = f"Failed to merge config template {config_template_path}: {e!s}."
                 self.logger.critical(msg)
                 raise Exception(msg) from e
 
-        self.config = config
+        # Note: Wrap generator config in a RuntimeConfig, so that config.get(...) honours Env-Vars and schema defaults
+        self.generator_config = RuntimeConfig("configGenerator", self.logger, 'qwc-config-generator.json').set_config(config)
+        self.service_configs = {
+            service_config['name']: service_config
+            for service_config in config.get('services', [])
+        }
+        self.custom_resource_types = config.get('custom_resource_types', [])
 
-        # Note: Wrap generator config in a RuntimeConfig so that config.get(...) honours environment variable overrides
-        generator_config = RuntimeConfig("configGenerator", self.logger).set_config(config)
-
-        self.default_qgis_server_url = generator_config.get(
-            'default_qgis_server_url', 'http://localhost:8001/ows/'
-        ).rstrip('/') + '/'
+        self.default_qgis_server_url = self.generator_config.get('default_qgis_server_url').rstrip('/') + '/'
         self.ows_prefix = urlparse(self.default_qgis_server_url).path.rstrip('/') + '/'
 
         # Set output config path for the generated configuration files.
-        # If `config_path` is not set in the configGeneratorConfig.json,
-        # then either use the `OUTPUT_CONFIG_PATH` ENV variable (if it is set)
-        # or default back to the `/tmp/` directory
-        self.config_path = generator_config.get(
-            'config_path',
-            os.environ.get('OUTPUT_CONFIG_PATH', '/tmp/')
-        )
-        self.qwc_config_schema = generator_config.get('qwc_config_schema', 'qwc_config')
-        self.tenant_path = os.path.join(self.config_path, self.tenant)
-        self.logger.info(f"Config destination: {self.tenant_path}")
+        output_config_path = self.generator_config.get('config_path')
+        self.qwc_config_schema = self.generator_config.get('qwc_config_schema')
+        self.tenant_output_path = os.path.join(output_config_path, self.tenant)
+        self.logger.info(f"Config destination: {self.tenant_output_path}")
 
         self.temp_config_path = tempfile.mkdtemp(prefix='qwc_')
-        self.temp_tenant_path = os.path.join(self.temp_config_path, self.tenant)
+        self.tenant_temp_path = os.path.join(self.temp_config_path, self.tenant)
 
-        self.do_validate_schema = str(generator_config.get(
-            'validate_schema', True)).lower() != 'false'
+        self.do_validate_schema = self.generator_config.get('validate_schema')
 
-        self.permissions_default_allow = generator_config.get(
-            'permissions_default_allow', True
-        )
+        self.permissions_default_allow = self.generator_config.get('permissions_default_allow')
 
         try:
             # load ORM models for ConfigDB
-            config_db_url = generator_config.get(
-                'config_db_url', 'postgresql:///?service=qwc_configdb'
-            )
+            config_db_url = self.generator_config.get('config_db_url')
             db_engine = DatabaseEngine()
             self.config_models = ConfigModels(
                 db_engine, config_db_url,
@@ -270,14 +260,14 @@ class ConfigGenerator:
         self.check_cancelled()
 
         # Search for QGS projects in scan dir and automatically generate theme items
-        self.search_qgs_projects(generator_config, config["themesConfig"])
+        self.search_qgs_projects(self.generator_config, config["themesConfig"], themes_config_path)
 
         self.check_cancelled()
 
         # Load metadata for all QWC2 theme items
-        capabilities_cache_dir = os.path.join(self.config_path, "__capabilities_cache")
+        capabilities_cache_dir = os.path.join(output_config_path, "__capabilities_cache")
         self.theme_reader = ThemeReader(
-            generator_config, self.logger, self.check_cancelled, self.config_models, config["themesConfig"],
+            self.generator_config, self.logger, self.check_cancelled, self.config_models, config["themesConfig"],
             assets_dir, viewer_languages, use_cached_project_metadata, capabilities_cache_dir
         )
 
@@ -300,28 +290,24 @@ class ConfigGenerator:
         self.json_schemas_path = os.environ.get('JSON_SCHEMAS_PATH', '/tmp/')
 
         # validate config-generator JSON schema
-        self.logger.debug("Validate qwc-config-generator schema URL")
-        if self.validate_schema(self.config, self.schema_urls["configGenerator"]):
-            self.logger.debug(
-                "qwc-config-generator config validates against schema"
-            )
+        self.logger.debug("Validate tenantConfig.json against qwc-config-generator schema")
+        if self.validate_schema(config, "configGenerator", self.schema_urls["configGenerator"]):
+            self.logger.debug("qwc-config-generator config validates against schema")
         else:
-            self.logger.error(
-                "qwc-config-generator config failed schema validation"
-            )
+            self.logger.error("qwc-config-generator config failed schema validation")
         self.check_cancelled()
 
         # create service config handlers
         self.config_handler = {
             # services with resources
             'ogc': OGCServiceConfig(
-                generator_config, self.theme_reader, self.config_models,
+                self.generator_config, self.theme_reader, self.config_models,
                 self.schema_urls.get('ogc'), self.service_config('ogc'),
                 self.logger, force_readonly_datasets
             ),
             'mapViewer': MapViewerConfig(
-                self.temp_tenant_path,
-                generator_config, viewer_config, self.theme_reader, self.config_models,
+                self.tenant_temp_path,
+                self.generator_config, viewer_config, self.theme_reader, self.config_models,
                 self.schema_urls.get('mapViewer'),
                 self.service_config('mapViewer'), self.logger,
                 use_cached_project_metadata, capabilities_cache_dir
@@ -331,16 +317,16 @@ class ConfigGenerator:
                 self.service_config('search'), self.logger
             ),
             'document': DocumentServiceConfig(
-                generator_config, self.config_models, self.schema_urls.get('document'),
+                self.generator_config, self.config_models, self.schema_urls.get('document'),
                 self.service_config('document'), self.logger
             ),
             'data': DataServiceConfig(
-                generator_config, self.theme_reader, self.config_models,
+                self.generator_config, self.theme_reader, self.config_models,
                 self.schema_urls.get('data'), self.service_config('data'),
                 self.logger, force_readonly_datasets
             ),
             'mapinfo': MapInfoServiceConfig(
-                generator_config, self.config_models, self.schema_urls.get('mapinfo'),
+                self.generator_config, self.config_models, self.schema_urls.get('mapinfo'),
                 self.service_config('mapinfo'), self.logger
             ),
             'ext': ExtServiceConfig(
@@ -366,15 +352,15 @@ class ConfigGenerator:
 
         try:
             # check tenant dirs
-            if not os.path.isdir(self.temp_tenant_path):
+            if not os.path.isdir(self.tenant_temp_path):
                 # create temp tenant dir
-                self.logger.debug(f"Creating temp tenant dir {self.temp_tenant_path}")
-                os.mkdir(self.temp_tenant_path)
+                self.logger.debug(f"Creating temp tenant dir {self.tenant_temp_path}")
+                os.mkdir(self.tenant_temp_path)
 
-            if not os.path.isdir(self.tenant_path):
+            if not os.path.isdir(self.tenant_output_path):
                 # create tenant dir
-                self.logger.info(f"Creating tenant dir {self.tenant_path}")
-                os.mkdir(self.tenant_path)
+                self.logger.info(f"Creating tenant dir {self.tenant_output_path}")
+                os.mkdir(self.tenant_output_path)
         except Exception as e:
             self.logger.critical(f"Could not create tenant dir:\n{e}")
 
@@ -451,23 +437,23 @@ class ConfigGenerator:
 
         Return True if the config files could be generated.
         """
-        for service_config in self.config.get('services', []):
+        for service_config in self.service_configs.values():
             self.check_cancelled()
             self.write_service_config(service_config['name'])
 
         criticals, errors = self.check_for_errors()
-        if criticals or (not self.config.get("config").get("ignore_errors", False) and errors):
+        if criticals or (not self.generator_config.get("ignore_errors") and errors):
             self.logger.critical(
                 "A critical error occurred while processing the configuration.")
             self.logger.critical(
                 "The configuration files were not updated!")
             return False
 
-        for file_name in os.listdir(os.path.join(self.temp_tenant_path)):
-            file_path = os.path.join(self.temp_tenant_path, file_name)
+        for file_name in os.listdir(os.path.join(self.tenant_temp_path)):
+            file_path = os.path.join(self.tenant_temp_path, file_name)
             if os.path.isfile(file_path):
                 copyfile(
-                    file_path, os.path.join(self.tenant_path, file_name)
+                    file_path, os.path.join(self.tenant_output_path, file_name)
                 )
                 self.logger.info(f"Wrote '{file_name}' service config file")
 
@@ -491,7 +477,7 @@ class ConfigGenerator:
             config = config_handler.config()
 
             # validate JSON schema
-            if self.validate_schema(config, config_handler.schema):
+            if self.validate_schema(config, service, config_handler.schema):
                 self.logger.debug(f"'{service}' service config validates against schema")
             else:
                 self.logger.error(f"'{service}' service config failed schema validation")
@@ -516,7 +502,7 @@ class ConfigGenerator:
         permissions['permissions_default_allow'] = self.permissions_default_allow
 
         # collect service permissions
-        for service_config in self.config.get('services', []):
+        for service_config in self.service_configs.values():
             self.check_cancelled()
             service = service_config['name']
             config_handler = self.config_handler.get(service)
@@ -531,8 +517,7 @@ class ConfigGenerator:
                 self.logger.warning(f"Service '{service}' not found")
 
         # write permissions for custom resources
-        custom_resource_types = self.config.get('custom_resource_types', [])
-        for resource_type in custom_resource_types:
+        for resource_type in self.custom_resource_types:
             for role in permissions['roles']:
 
                 res_permissions = {}
@@ -546,7 +531,7 @@ class ConfigGenerator:
                 )
 
         # validate JSON schema
-        if self.validate_schema(permissions, permissions_config.schema):
+        if self.validate_schema(permissions, "permissions", permissions_config.schema):
             self.logger.debug("Service permissions validate against schema")
         else:
             self.logger.error("Service permissions failed schema validation")
@@ -554,7 +539,7 @@ class ConfigGenerator:
         self.write_json_file(permissions, 'permissions.json')
 
         criticals, errors = self.check_for_errors()
-        if criticals or (not self.config.get("config").get("ignore_errors", False) and errors):
+        if criticals or (not self.generator_config.get("ignore_errors") and errors):
             self.logger.critical(
                 "A critical error occurred while processing the configuration.")
             self.logger.critical(
@@ -562,8 +547,8 @@ class ConfigGenerator:
             return False
 
         copyfile(
-            os.path.join(self.temp_tenant_path, 'permissions.json'),
-            os.path.join(self.tenant_path, 'permissions.json')
+            os.path.join(self.tenant_temp_path, 'permissions.json'),
+            os.path.join(self.tenant_output_path, 'permissions.json')
         )
         self.logger.info("Wrote 'permissions.json' permissions file")
         self.logger.info(
@@ -579,7 +564,7 @@ class ConfigGenerator:
         :param OrderedDict config: Config data
         """
         try:
-            path = os.path.join(self.temp_tenant_path, filename)
+            path = os.path.join(self.tenant_temp_path, filename)
             with open(path, 'wb') as f:
                 # NOTE: keep order of keys
                 f.write(json.dumps(config, sort_keys=False, ensure_ascii=False, indent=2).encode('utf8'))
@@ -595,7 +580,7 @@ class ConfigGenerator:
         except Exception as e:
             self.logger.warn(f"Could not remove temp config dir:\n{e}")
 
-    def validate_schema(self, config, schema_url):
+    def validate_schema(self, config, service, schema_url):
         """Validate config against its JSON schema.
 
         :param OrderedDict config: Config data
@@ -693,13 +678,13 @@ class ConfigGenerator:
 
         return valid
 
-    def search_qgs_projects(self, generator_config, themes_config):
+    def search_qgs_projects(self, generator_config, themes_config, themes_config_path):
 
         qgis_projects_base_dir = generator_config.get('qgis_projects_base_dir')
         qgis_projects_scan_base_dir = generator_config.get('qgis_projects_scan_base_dir')
-        group_scanned_projects_by_dir = generator_config.get('group_scanned_projects_by_dir', False)
-        save_scanned_projects_in_config = generator_config.get('save_scanned_projects_in_config', False)
-        qgis_project_extension = generator_config.get('qgis_project_extension', '.qgs')
+        group_scanned_projects_by_dir = generator_config.get('group_scanned_projects_by_dir')
+        save_scanned_projects_in_config = generator_config.get('save_scanned_projects_in_config')
+        qgis_project_extension = generator_config.get('qgis_project_extension')
 
         if not qgis_projects_scan_base_dir:
             self.logger.info(
@@ -715,7 +700,9 @@ class ConfigGenerator:
                 " does not exist: " + qgis_projects_scan_base_dir)
             return
 
-        themes = themes_config.get("themes", {})
+        themes_config["themes"] = themes_config.get("themes", {})
+        themes = themes_config["themes"]
+
         # collect existing item urls
         items = themes.get("items", [])
         has_default = False
@@ -805,60 +792,32 @@ class ConfigGenerator:
 
         if save_scanned_projects_in_config:
             # Save themes_config in file to save scanned themes and groups
-            base_themes_config = self.config.get("themesConfig", None)
-            config_in_path = os.environ.get(
-                'INPUT_CONFIG_PATH', 'config-in/'
-            )
-            config_file_dir = os.path.join(config_in_path, self.tenant)
             baksuffix = datetime.now(UTC).strftime("-%Y%m%d-%H%M%S") + ".bak"
-            if isinstance(base_themes_config, str):
-                themes_config_path = base_themes_config
+
+            # If themes_config_path is not None, it points to the external themesConfig.json
+            if themes_config_path:
                 try:
-                    if not os.path.isabs(themes_config_path):
-                        themes_config_path = os.path.join(config_file_dir, themes_config_path)
-                    with open(themes_config_path) as f:
-                        base_themes_config = json.load(f)
-
-                    if base_themes_config != themes_config:
-                        with open(themes_config_path + baksuffix, "w", encoding="utf-8") as fh:
-                            json.dump(base_themes_config, fh, indent=2, separators=(',', ': '))
-
-                        with open(themes_config_path, "w", encoding="utf-8") as fh:
-                            json.dump(themes_config, fh, indent=2, separators=(',', ': '))
-                        self.logger.info("Themes configuration has been updated.")
-                    else:
-                        self.logger.info("Themes configuration did not change.")
+                    copyfile(themes_config_path, themes_config_path + baksuffix)
+                    with open(themes_config_path, "w") as fh:
+                        json.dump(themes_config, fh, indent=2, separators=(',', ': '), ensure_ascii=False)
+                    self.logger.info(f"Backed up previous themes configuration as {themes_config_path + baksuffix}")
                 except OSError as e:
-                    msg = f"Failed to backup/save themes configuration {themes_config_path}: {e.strerror}"
+                    msg = f"Failed to backup themes configuration {themes_config_path}: {e.strerror}"
                     self.logger.error(msg)
-            elif isinstance(base_themes_config, dict):
-                tenant_config_path = os.path.join(
-                    config_file_dir, 'tenantConfig.json'
-                )
-                # Read ConfigGenerator config file
-                try:
-                    with open(tenant_config_path, encoding='utf-8') as fh:
-                        tenant_config = json.load(fh)
-                except OSError as e:
-                    self.logger.error(f"Error reading tenantConfig.json: {e.strerror}")
-                if tenant_config["themesConfig"] != themes_config:
-                    # Backup and save config file with new themes_config
-                    try:
-                        with open(tenant_config_path + baksuffix, "w", encoding="utf-8") as fh:
-                            json.dump(tenant_config, fh, indent=2, separators=(',', ': '))
-
-                        tenant_config["themesConfig"] = themes_config
-                        with open(tenant_config_path, "w", encoding="utf-8") as fh:
-                            json.dump(tenant_config, fh, indent=2, separators=(',', ': '))
-                        self.logger.info("Themes configuration has been updated.")
-                    except OSError as e:
-                        msg = f"Failed to backup/save themes configuration {tenant_config_path}: {e.strerror}"
-                        self.logger.error(msg)
-                else:
-                    self.logger.info("Themes configuration did not change.")
             else:
-                msg = "Missing or invalid themes configuration in tenantConfig.json"
-                self.logger.error(msg)
+                config_in_path = os.environ.get('INPUT_CONFIG_PATH', 'config-in/').rstrip('/')
+                tenant_config_path = os.path.join(config_in_path, self.tenant, 'tenantConfig.json')
+                try:
+                    copyfile(tenant_config_path, tenant_config_path + baksuffix)
+                    with open(tenant_config_path) as fh:
+                        tenant_config = json.load(fh)
+                    tenant_config["themesConfig"] = themes_config
+                    with open(tenant_config_path, "w") as fh:
+                        json.dump(tenant_config, fh, indent=2, separators=(',', ': '), ensure_ascii=False)
+                    self.logger.info(f"Backed up previous tenant configuration as {tenant_config_path + baksuffix}")
+                except OSError as e:
+                    msg = f"Failed to backup tenant configuration {tenant_config_path}: {e.strerror}"
+                    self.logger.error(msg)
 
     def get_logger(self):
         return self.logger

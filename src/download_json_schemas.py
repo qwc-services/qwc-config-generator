@@ -39,7 +39,7 @@ for schema in schema_versions.get('schemas', []):
         with open(file_path, 'wb') as f:
             f.write(response.content)
             print(f"Downloaded {file_name}")
-    except Exception as e:  # noqa: PERF203
+    except Exception as e:
         print(f"Error: Could not download JSON schema for service '{service}' from {schema_url}\n{e!s}")
         errors = True
 

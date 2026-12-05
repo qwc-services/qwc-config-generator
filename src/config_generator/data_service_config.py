@@ -27,9 +27,9 @@ class DataServiceConfig(ServiceConfig):
 
         self.config_models = config_models
         self.permissions_query = PermissionsQuery(config_models, logger)
-        self.permissions_default_allow = generator_config.get('permissions_default_allow', True)
+        self.permissions_default_allow = generator_config.get('permissions_default_allow')
+        self.autogen_keyvaltable_datasets = generator_config.get('autogen_keyvaltable_datasets')
 
-        self.generator_config = generator_config
         self.themes_reader = themes_reader
         self.force_readonly_datasets = force_readonly_datasets
 
@@ -105,7 +105,6 @@ class DataServiceConfig(ServiceConfig):
         datasets = []
         keyvaltables = {}
         added_datasets = set()
-        autogen_keyvaltable_datasets = self.generator_config.get('autogen_keyvaltable_datasets', False)
 
         for qgs_name, map_datasets in self.available_datasets(session).items():
 
@@ -160,7 +159,7 @@ class DataServiceConfig(ServiceConfig):
 
         for dataset_name, dataset_config in keyvaltables.items():
             if dataset_name not in added_datasets:
-                if autogen_keyvaltable_datasets:
+                if self.autogen_keyvaltable_datasets:
                     dataset = OrderedDict()
                     dataset['name'] = dataset_name
                     dataset['db_url'] = dataset_config.get('database')

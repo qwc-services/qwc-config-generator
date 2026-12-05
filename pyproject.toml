@@ -6,9 +6,9 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "Flask-Login~=0.6.3",
-    "jsonschema~=4.25.0",
+    "jsonschema~=4.26.0",
     "psycopg[c]~=3.3.9",
-    "qwc-services-core~=1.7.0",
+    "qwc-services-core~=1.8.0",
     "requests~=2.34.0",
     "SQLAlchemy~=2.1.0",
     "Flask~=3.1.0",

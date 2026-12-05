@@ -23,7 +23,7 @@ from .qgs_reader_utils import element_attr, element_find_by_attribute, element_t
 class QGSReader:
     """ Read QGIS projects and extract data for QWC config """
 
-    def __init__(self, config, logger, assets_dir, use_cached_project_metadata):
+    def __init__(self, generator_config, logger, assets_dir, use_cached_project_metadata):
         """Constructor
 
         :param obj config: Config generator config
@@ -31,14 +31,14 @@ class QGSReader:
         :param string assets_dir: Assets directory
         :param bool use_cached_project_metadata: Whether to use cached project metadata
         """
-        self.config = config
+        self.generator_config = generator_config
         self.logger = logger
         self.assets_dir = assets_dir
         self.use_cached_project_metadata = use_cached_project_metadata
 
-        self.qgs_resources_path = config.get('qgis_projects_base_dir', '/tmp/')
-        self.qgs_ext = config.get('qgis_project_extension', '.qgs')
-        self.nested_nrels = config.get('generate_nested_nrel_forms', False)
+        self.qgs_resources_path = generator_config.get('qgis_projects_base_dir')
+        self.qgs_ext = generator_config.get('qgis_project_extension')
+        self.nested_nrels = generator_config.get('generate_nested_nrel_forms')
 
         self.qgs_project_cache = {}
         # Modification times in nanoseconds, truncated to milliseconds as not all file systems store finer times
@@ -459,7 +459,7 @@ class QGSReader:
             if template["title"] not in project_template_titles and template["title"] not in print_template_blacklist
         ]
 
-        qgis_print_layouts_dir = self.config.get('qgis_print_layouts_dir', '/layouts')
+        qgis_print_layouts_dir = self.generator_config.get('qgis_print_layouts_dir')
         for extra_print_template in extra_print_templates:
             for match in glob.glob(os.path.join(qgis_print_layouts_dir, extra_print_template)):
                 with open(match, encoding='utf-8') as fh:

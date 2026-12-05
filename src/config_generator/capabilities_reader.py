@@ -31,15 +31,13 @@ class CapabilitiesReader:
         self.cache_dir = cache_dir
 
         # get default QGIS server URL from ConfigGenerator config
-        self.default_qgis_server_url = generator_config.get(
-            'default_qgis_server_url', 'http://localhost:8001/ows/'
-        ).rstrip('/') + '/'
-        self.qgis_server_url_tenant_suffix = generator_config.get('qgis_server_url_tenant_suffix', '').strip('/')
+        self.default_qgis_server_url = generator_config.get('default_qgis_server_url').rstrip('/') + '/'
+        self.qgis_server_url_tenant_suffix = generator_config.get('qgis_server_url_tenant_suffix').strip('/')
 
         # Skip group layers containing print layers
-        self.skip_print_layer_groups = generator_config.get('skip_print_layer_groups', False)
+        self.skip_print_layer_groups = generator_config.get('skip_print_layer_groups')
 
-        self.project_settings_read_timeout = generator_config.get("project_settings_read_timeout", 60)
+        self.project_settings_read_timeout = generator_config.get("project_settings_read_timeout")
 
         self.have_get_translations = None
 

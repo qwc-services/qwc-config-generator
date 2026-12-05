@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 import threading
@@ -7,8 +8,9 @@ import uuid
 from concurrent.futures import CancelledError
 
 from flask import Flask, Response, jsonify, request, stream_with_context
-from flask_restx import Resource
+from flask_restx import Resource, fields
 from qwc_services_core.api import Api
+from qwc_services_core.runtime_config import RuntimeConfig
 
 from config_generator.config_generator import ConfigGenerator
 
@@ -112,23 +114,26 @@ class GenerateConfigs(Resource):
         yield "".join(part_logs)
 
     def config_generator_task(self, args, logger, running_event, cancelled_event):
-        running_event.set()
-        tenant = args.get("tenant")
-        use_cached_project_metadata = str(args.get("use_cached_project_metadata", "")).lower() in ["1","true"]
-        force_readonly_datasets = str(args.get("force_readonly_datasets", "")).lower() in ["1","true"]
-        try:
-            generator = config_generator(tenant, logger, cancelled_event, use_cached_project_metadata, force_readonly_datasets)
-            generator.write_configs()
-            generator.write_permissions()
-            generator.cleanup_temp_dir()
-        except CancelledError:
-            logger.error("<b>Cancelled</b>")
-        except Exception as e:
-            logger.error(f"<b>Internal error: {e!s}\n{traceback.format_exc()}</b>")
+        with app.app_context():
+            running_event.set()
+            tenant = args.get("tenant")
+            use_cached_project_metadata = str(args.get("use_cached_project_metadata", "")).lower() in ["1","true"]
+            force_readonly_datasets = str(args.get("force_readonly_datasets", "")).lower() in ["1","true"]
+            try:
+                generator = config_generator(
+                    tenant, logger, cancelled_event, use_cached_project_metadata, force_readonly_datasets
+                )
+                generator.write_configs()
+                generator.write_permissions()
+                generator.cleanup_temp_dir()
+            except CancelledError:
+                logger.error("<b>Cancelled</b>")
+            except Exception as e:
+                logger.error(f"<b>Internal error: {e!s}\n{traceback.format_exc()}</b>")
 
-        for handler in logger.handlers:
-            handler.flush()
-        running_event.clear()
+            for handler in logger.handlers:
+                handler.flush()
+            running_event.clear()
 
 @api.route("/generate_configs_status")
 @api.param('task_id', 'The task ID')
@@ -219,6 +224,32 @@ class QueryResources(Resource):
         except Exception as e:
             return {'error': str(e)}, 500
 
+""" service info endpoint """
+@api.route("/service_info")
+class ServiceInfo(Resource):
+    def get(self):
+        return jsonify({
+            "name": "configGenerator"
+        })
+
+""" schema endpoint """
+@api.route("/schema.json")
+class ConfigSchema(Resource):
+    def get(self):
+        with open(RuntimeConfig.schema_path('qwc-config-generator.json')) as fh:
+            return jsonify(json.load(fh))
+
+""" config validation endpoint """
+@api.route("/validate_config")
+class ValidateConfig(Resource):
+    @api.expect((fields.Raw(), "JSON service config"))
+    def post(self):
+        handler = RuntimeConfig("configGenerator", app.logger, 'qwc-config-generator.json')
+        config = request.get_json()
+        if config is None:
+            return jsonify({"errors": "Invalid or missing JSON payload"}), 400
+
+        return jsonify(handler.validate(config))
 
 """ readyness probe endpoint """
 @app.route("/ready", methods=['GET'])
