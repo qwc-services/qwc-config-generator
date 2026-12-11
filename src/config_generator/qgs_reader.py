@@ -1165,7 +1165,8 @@ class QGSReader:
                 f'Failed to query column metadata of column {column} from table '
                 f'{datasource["schema"]}.{datasource["table_name"]} of {datasource["database"]}'
             )
-            return
+        finally:
+            db.dispose()
 
 
     def __generate_edit_form(self, project, qgs_dir, map_prefix, shortnames, maplayer, layer_metadata, layername, theme_item):

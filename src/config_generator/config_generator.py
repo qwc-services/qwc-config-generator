@@ -597,6 +597,7 @@ class ConfigGenerator:
                 rmtree(self.temp_config_path)
         except Exception as e:
             self.logger.warn(f"Could not remove temp config dir:\n{e}")
+        self.config_models.engine.dispose()
 
     def validate_schema(self, config, service, schema_url):
         """Validate config against its JSON schema.
