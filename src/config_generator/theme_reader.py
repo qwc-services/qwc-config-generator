@@ -3,6 +3,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 from xml.etree import ElementTree
 
+from sqlalchemy.dialects.postgresql import distinct_on
+
 from .capabilities_reader import CapabilitiesReader
 from .qgs_reader import QGSReader
 
@@ -187,8 +189,8 @@ class ThemeReader:
                 .join(Permission.resource) \
                 .filter(Resource.parent_id == map_obj.id) \
                 .filter(Resource.type.in_(resource_types)) \
-                .distinct(Resource.name, Resource.type) \
-                .order_by(Resource.name)
+                .ext(distinct_on(Resource.name, Resource.type)) \
+                .order_by(Resource.name, Resource.type)
 
             edit_datasets = [
                 permission.resource.name for permission in datasets_query.all()

@@ -564,7 +564,7 @@ class QGSReader:
 
             # Default style
             styleManager = maplayer.find('map-layer-style-manager')
-            layer_metadata['default_style'] = styleManager.get('current') if styleManager else None
+            layer_metadata['default_style'] = styleManager.get('current') if styleManager is not None else None
 
             # Dimensions
             layer_metadata["dimensions"] = {
