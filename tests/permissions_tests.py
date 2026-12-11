@@ -33,11 +33,12 @@ class PermissionsTests(unittest.TestCase):
         server.app.testing = True
         self.app = FlaskClient(server.app, Response)
 
-        self.cursor = PermissionsTests.conn.cursor()
+        self.cursor = self.conn.cursor()
 
     def tearDown(self):
         """ Revert DB changes after test case. """
         self.cursor.close()
+        self.conn.rollback()
 
     def __run_config_generator(self, generator_config):
 
