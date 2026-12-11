@@ -282,9 +282,12 @@ class ConfigGenerator:
             self.schema_urls[schema.get('service')] = schema.get('schema_url', '')
 
         # lookup schema validators
-        addr_info = socket.getaddrinfo("qwc-service", 9090, proto=socket.IPPROTO_TCP)
-        self.logger.info("Looking for qwc-services")
-        validator_ips = {info[4][0] for info in addr_info}
+        try:
+            addr_info = socket.getaddrinfo("qwc-service", 9090, proto=socket.IPPROTO_TCP)
+            self.logger.info("Looking for qwc-services")
+            validator_ips = {info[4][0] for info in addr_info}
+        except Exception:
+            validator_ips = {}
         self.config_validators = {}
         for ip in validator_ips:
             try:
