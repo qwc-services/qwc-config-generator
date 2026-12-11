@@ -56,7 +56,7 @@ class ProjectMtimeTests(unittest.TestCase):
             os.utime(theme_project, (2000, 2000))
 
             def theme_mtime():
-                reader = QGSReader({'qgis_projects_base_dir': tmpdir}, logging.getLogger('cache_tests'), '', False)
+                reader = QGSReader({'qgis_projects_base_dir': tmpdir, 'qgis_project_extension': '.qgs'}, logging.getLogger('cache_tests'), '', False)
                 reader.read("theme", {}, [], [])
                 return reader.theme_mtimes["theme"]
 
