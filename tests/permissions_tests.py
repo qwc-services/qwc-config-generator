@@ -4,7 +4,7 @@ import shutil
 import tempfile
 import unittest
 
-import psycopg2
+import psycopg
 from flask import Response, json
 from flask.testing import FlaskClient
 from jsonpath_ng.ext import parse
@@ -20,7 +20,7 @@ class PermissionsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         """ Setup database connection for tests. """
-        cls.conn = psycopg2.connect(service="qwc_configdb")
+        cls.conn = psycopg.connect(service="qwc_configdb")
         cls.conn.autocommit = False
 
     @classmethod
