@@ -18,8 +18,11 @@ RUN \
     apk del build-deps
 
 COPY src /srv/qwc_service/
-COPY schemas /srv/qwc_service/schemas
 
 # download JSON schemas for QWC services
 ENV JSON_SCHEMAS_PATH=/srv/qwc_service/schemas/
+RUN mkdir /srv/qwc_service/schemas/
 RUN uv run /srv/qwc_service/download_json_schemas.py
+
+# Copy qwc-config-generator.json last (overwrite downloaded JSON schema)
+COPY schemas/qwc-config-generator.json /srv/qwc_service/schemas/qwc-config-generator.json
